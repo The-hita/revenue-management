@@ -1,6 +1,6 @@
 import { strict as assert } from 'node:assert';
 import { test } from 'node:test';
-import { arusKasBulanan } from '../src/lib/arus-kas';
+import { arusKasBulanan, keluarBulanPenuh } from '../src/lib/arus-kas';
 
 const jt = (n: number) => n * 1_000_000;
 const tgl = (teks: string) => new Date(`${teks}T00:00:00.000Z`);
@@ -76,4 +76,58 @@ test('baris paling awal tetap punya net bila bulan sebelumnya ikut diambil', () 
   assert.deepEqual(terlihat.map((a) => a.period), ['2026-09', '2026-10']);
   assert.equal(terlihat[0].net, jt(15), 'September tetap punya pembanding dari Agustus');
   assert.equal(terlihat[0].saldoAwal, jt(180));
+});
+
+/* ------------------------------------------------------------------ */
+/* Usulan pengeluaran rutin: hanya dari bulan yang laporannya penuh     */
+/* ------------------------------------------------------------------ */
+
+const hariSebulan = (period: string) => {
+  const [t, b] = period.split('-').map(Number);
+  return new Date(Date.UTC(t, b, 0)).getUTCDate();
+};
+
+test('bulan yang laporannya belum sampai akhir bulan tidak ikut diusulkan', () => {
+  // Laporan tanggal 23 hanya mencakup 23 hari. Memakainya sebagai "sebulan"
+  // membuat pengeluaran rutin terbaca lebih kecil daripada kenyataannya, dan
+  // yang membacanya adalah pemeriksa kemampuan beli — terlalu kecil di sana
+  // berarti menyetujui pembelian yang sebenarnya tidak sanggup.
+  const hasil = keluarBulanPenuh(arusKasBulanan(laporan), hariSebulan);
+  assert.deepEqual(hasil, [], 'Sep tanggal 28 dan Okt tanggal 23 dua-duanya belum penuh');
+});
+
+test('bulan yang laporannya sampai hari terakhir ikut diusulkan', () => {
+  const penuh = [
+    { period: '2026-08', tanggal: tgl('2026-08-31'), saldo: jt(180), masuk: jt(465) },
+    { period: '2026-09', tanggal: tgl('2026-09-30'), saldo: jt(195), masuk: jt(420) },
+  ];
+  const hasil = keluarBulanPenuh(arusKasBulanan(penuh), hariSebulan);
+  assert.deepEqual(hasil, [jt(405)], '420 dikurangi net 15; Agustus tidak punya pembanding');
+});
+
+test('laporan melewati hari terakhir bulan tetap dihitung penuh', () => {
+  // Februari 28 hari: laporan tanggal 28 sudah mencakup seluruh bulan.
+  const feb = [
+    { period: '2027-01', tanggal: tgl('2027-01-31'), saldo: jt(100), masuk: jt(300) },
+    { period: '2027-02', tanggal: tgl('2027-02-28'), saldo: jt(120), masuk: jt(320) },
+  ];
+  const hasil = keluarBulanPenuh(arusKasBulanan(feb), hariSebulan);
+  assert.deepEqual(hasil, [jt(300)], '320 dikurangi net 20');
+});
+
+test('bulan pertama rentang tidak punya pembanding, jadi tidak ikut', () => {
+  // keluar-nya null, bukan nol: "belum bisa dihitung" bukan "tidak ada yang keluar".
+  const satu = [{ period: '2026-09', tanggal: tgl('2026-09-30'), saldo: jt(195), masuk: jt(420) }];
+  assert.deepEqual(keluarBulanPenuh(arusKasBulanan(satu), hariSebulan), []);
+});
+
+test('bulan yang keluarnya nol atau minus tidak ikut diusulkan', () => {
+  // Nol bukan gambaran pengeluaran rutin, melainkan tanda datanya belum
+  // lengkap. Minus terjadi bila saldo naik lebih banyak daripada uang masuk —
+  // ada pemasukan yang belum tercatat, bukan pengeluaran negatif.
+  const aneh = [
+    { period: '2026-08', tanggal: tgl('2026-08-31'), saldo: jt(100), masuk: jt(300) },
+    { period: '2026-09', tanggal: tgl('2026-09-30'), saldo: jt(400), masuk: jt(300) },
+  ];
+  assert.deepEqual(keluarBulanPenuh(arusKasBulanan(aneh), hariSebulan), []);
 });

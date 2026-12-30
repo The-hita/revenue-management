@@ -14,7 +14,7 @@ import {
   type RingkasanRab,
 } from './rab';
 import { barisBulan, type BarisBulan } from './bulanan';
-import { arusKasBulanan, type ArusBulan, type LaporanBulan } from './arus-kas';
+import { arusKasBulanan, keluarBulanPenuh, type ArusBulan, type LaporanBulan } from './arus-kas';
 import { terpakaiDariTransfer, transferPerCabang, type BarisTransfer } from './transfer-departemen';
 import { rekapPenampung, type RekapPenampung } from './penampung';
 import { addMonths, currentPeriod, monthOf, periodEndExclusive, periodStart, periodsBetween, toPeriod, type Period } from './period';
@@ -35,7 +35,7 @@ import {
   berikutnya, kejadian, kewajibanPada, kewajibanSetelah,
   type Kejadian, type Kewajiban, type Pengulangan,
 } from './kewajiban';
-import { hitungTren, type Tren } from './tren-masuk';
+import { hariDalamBulan, hitungTren, type Tren } from './tren-masuk';
 import type { BarisRabCari, StatusBarisRab } from './rab-cari';
 import {
   itemJatuhTempo, itemKomitmen, itemProyek, itemRab, rekapBelanja, urutkanBelanja,
@@ -1518,10 +1518,27 @@ async function riwayatUangMasuk(sebelum: Period, bulan = 6): Promise<{ period: P
   return arus.map((a) => ({ period: a.period, cashIn: round(a.masuk) }));
 }
 
-/** Uang keluar bulanan, dipakai mengusulkan pengeluaran rutin sebulan. */
+/**
+ * Uang keluar bulanan, dipakai mengusulkan pengeluaran rutin sebulan.
+ *
+ * Diambil dari laporan posisi kas, bukan dari jurnal — alasan yang sama dengan
+ * riwayatUangMasuk di atas, dan dulu justru di sinilah ketimpangannya: uang
+ * masuk dibaca dari laporan sedangkan uang keluar dari jurnal. Selama jurnal
+ * tertinggal, usulannya kosong, dan kartu Rencana belanja mati tanpa
+ * menyebutkan sebab yang sebenarnya — padahal laporan posisi kas tahu persis
+ * berapa yang keluar tiap bulan.
+ *
+ * Hanya bulan yang laporannya mencapai hari terakhir bulan itu yang dihitung.
+ * Laporan tanggal 25 hanya mencakup 25 hari; memakainya sebagai "sebulan"
+ * membuat pengeluaran rutin terbaca lebih kecil daripada kenyataannya, dan
+ * yang membaca angka ini adalah pemeriksa kemampuan beli — satu-satunya alat
+ * yang tugasnya menolak belanja. Terlalu kecil di sana berarti menyetujui
+ * pembelian yang sebenarnya tidak sanggup, jadi lebih baik tidak mengusulkan
+ * apa pun daripada mengusulkan yang terlalu longgar.
+ */
 async function riwayatUangKeluar(sebelum: Period, bulan = 3): Promise<number[]> {
-  const actuals = await getMonthlyActuals(addMonths(sebelum, -bulan), addMonths(sebelum, -1));
-  return actuals.map((a) => round(a.cashOut)).filter((v) => v > 0);
+  const arus = await getArusKas(addMonths(sebelum, -bulan), addMonths(sebelum, -1));
+  return keluarBulanPenuh(arus, hariDalamBulan, round);
 }
 
 export async function getRencanaKas(period: Period): Promise<RencanaKasDetail | null> {

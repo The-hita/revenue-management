@@ -46,6 +46,32 @@ export type ArusBulan = {
   net: number | null;
 };
 
+/**
+ * Uang keluar bulanan yang layak dipakai mengusulkan pengeluaran rutin sebulan.
+ *
+ * Hanya bulan yang laporannya mencapai hari terakhir bulan itu yang ikut.
+ * Laporan tanggal 25 hanya mencakup 25 hari; memakainya sebagai "sebulan"
+ * membuat pengeluaran rutin terbaca lebih kecil daripada kenyataannya. Yang
+ * membaca angka ini adalah pemeriksa kemampuan beli — satu-satunya alat yang
+ * tugasnya menolak belanja — jadi angka yang terlalu kecil di sana berarti
+ * menyetujui pembelian yang sebenarnya tidak sanggup. Lebih baik tidak
+ * mengusulkan apa pun daripada mengusulkan yang terlalu longgar.
+ *
+ * Bulan pertama sebuah rentang tidak punya pembanding, jadi `keluar`-nya null
+ * dan ia tidak ikut. Nol pun tidak ikut: bulan tanpa satu rupiah pun keluar
+ * bukan gambaran pengeluaran rutin, melainkan tanda datanya belum lengkap.
+ */
+export function keluarBulanPenuh(
+  arus: ArusBulan[],
+  hariSebulan: (period: Period) => number,
+  pembulatan: (n: number) => number = (n) => Math.round(n * 100) / 100,
+): number[] {
+  return arus
+    .filter((a) => a.tanggal.getUTCDate() >= hariSebulan(a.period))
+    .map((a) => pembulatan(a.keluar ?? 0))
+    .filter((v) => v > 0);
+}
+
 export function arusKasBulanan(laporan: LaporanBulan[]): ArusBulan[] {
   const urut = [...laporan].sort((a, b) => (a.period < b.period ? -1 : a.period > b.period ? 1 : 0));
 
