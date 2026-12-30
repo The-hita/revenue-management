@@ -316,6 +316,7 @@ CREATE TABLE "CashCommitment" (
     "amount" REAL NOT NULL DEFAULT 0,
     "dueDay" INTEGER,
     "paid" BOOLEAN NOT NULL DEFAULT false,
+    "paidDate" DATETIME,
     "recurring" BOOLEAN NOT NULL DEFAULT true,
     "sort" INTEGER NOT NULL DEFAULT 0,
     CONSTRAINT "CashCommitment_planId_fkey" FOREIGN KEY ("planId") REFERENCES "CashPlan" ("id") ON DELETE CASCADE ON UPDATE CASCADE

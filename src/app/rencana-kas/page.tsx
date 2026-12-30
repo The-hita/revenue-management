@@ -905,6 +905,8 @@ export default async function RencanaKasPage({ searchParams }: { searchParams: P
                 rabDraf={data.belanjaBulan.rabDraf}
                 cabangTanpaRab={data.belanjaBulan.cabangTanpaRab}
                 tanggalPosisi={terakhir?.date ?? null}
+                periode={data.period}
+                tanggalBawaan={tanggalBawaan}
               />
             </>
           )}

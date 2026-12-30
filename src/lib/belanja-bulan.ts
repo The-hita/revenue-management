@@ -214,14 +214,31 @@ export function tanggalDalamBulan(period: Period, hari: number): Date {
 }
 
 export function itemKomitmen(
-  k: { id: string; label: string; amount: number; dueDay: number | null; paid: boolean; recurring: boolean },
+  k: {
+    id: string; label: string; amount: number; dueDay: number | null;
+    paid: boolean; paidDate: Date | null; recurring: boolean;
+  },
   period: Period,
   posisi: Date | null,
 ): ItemBelanja {
   const tanggal = k.dueDay ? tanggalDalamBulan(period, k.dueDay) : null;
-  // Komitmen hanya punya tanda dibayar, tanpa tanggal bayar: yang ditandai
-  // dibayar dianggap sudah ada di saldo, seperti selama ini.
   const sisa = k.paid ? 0 : k.amount;
+  /*
+   * Pembayaran sesudah tanggal posisi kas tetap dihitung akan keluar.
+   *
+   * Saldo yang dilaporkan hanya memuat apa yang sudah terjadi sampai tanggal
+   * laporannya. Komitmen yang dibayar sesudah itu belum tercermin di sana,
+   * jadi menghilangkannya dari "akan keluar" membuat kas terbaca lebih longgar
+   * daripada kenyataannya — tepat pada angka yang dipakai memutuskan belanja.
+   * Aturannya sama dengan realisasi RAB dan proyek.
+   *
+   * Baris lama yang ditandai dibayar tanpa tanggal tetap diperlakukan seperti
+   * sebelumnya: dianggap sudah ada di saldo. Menebak tanggalnya akan mengubah
+   * angka bulan-bulan yang sudah pernah dibaca orang.
+   */
+  const sesudahPosisi = k.paid && k.paidDate && posisi && hariKe(k.paidDate) > hariKe(posisi)
+    ? k.amount
+    : 0;
   return {
     kunci: `komitmen-${k.id}`,
     sumber: 'KOMITMEN',
@@ -229,17 +246,19 @@ export function itemKomitmen(
     asal: k.recurring ? 'Komitmen berulang' : 'Komitmen sekali ini',
     href: null,
     jenis: LABEL_SUMBER.KOMITMEN,
-    // Komitmen hanya punya tanda dibayar, tanpa tanggal bayar.
-    tanggalRealisasi: null,
+    tanggalRealisasi: k.paid ? k.paidDate : null,
     tanggal,
     anggaran: k.amount,
     dibayar: k.paid ? k.amount : 0,
-    sesudahPosisi: 0,
+    sesudahPosisi,
     sisa,
     status: k.paid ? 'SELESAI' : 'BELUM',
     terlambat: terlambatPada(tanggal, posisi, sisa),
-    diSaldo: k.paid,
-    jadwal: sisa > 0 ? [{ tanggal, nilai: sisa }] : [],
+    diSaldo: k.paid && sesudahPosisi === 0,
+    jadwal: [
+      ...(sisa > 0 ? [{ tanggal, nilai: sisa }] : []),
+      ...(sesudahPosisi > 0 ? [{ tanggal: k.paidDate, nilai: sesudahPosisi }] : []),
+    ],
     komitmenId: k.id,
   };
 }

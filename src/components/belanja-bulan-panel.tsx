@@ -30,13 +30,16 @@ const NADA_STATUS = { BELUM: 'amber', SEBAGIAN: 'blue', SELESAI: 'green' } as co
  * dibayar komitmen di sini — bukan diketik ulang di Rencana Kas.
  */
 export function BelanjaBulanPanel({
-  items, rekap, rabDraf, cabangTanpaRab, tanggalPosisi,
+  items, rekap, rabDraf, cabangTanpaRab, tanggalPosisi, periode, tanggalBawaan,
 }: {
   items: ItemBelanja[];
   rekap: RekapBelanja;
   rabDraf: { id: string; nama: string; total: number }[];
   cabangTanpaRab: string[];
   tanggalPosisi: Date | null;
+  periode: string;
+  /** Tanggal yang ditawarkan saat menandai komitmen dibayar. */
+  tanggalBawaan: string;
 }) {
   const [f, setF] = useState<SaringanBelanja>(SARINGAN_KOSONG);
   const [halaman, setHalaman] = useState(1);
@@ -170,7 +173,12 @@ export function BelanjaBulanPanel({
                         )}
                         {/* Realisasi dicatat di tempat asalnya; komitmen ditandai di sini. */}
                         {i.komitmenId ? (
-                          <CommitmentRow id={i.komitmenId} paid={i.status === 'SELESAI'} />
+                          <CommitmentRow
+                            id={i.komitmenId}
+                            paid={i.status === 'SELESAI'}
+                            periode={periode}
+                            tanggalBawaan={tanggalBawaan}
+                          />
                         ) : i.href && (i.sumber === 'RAB' || i.sumber === 'PROYEK') ? (
                           <Link href={i.href} className="font-medium text-brand-700 hover:underline">Catat realisasi →</Link>
                         ) : null}

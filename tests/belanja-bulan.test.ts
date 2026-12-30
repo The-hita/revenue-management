@@ -50,10 +50,10 @@ test('baris RAB lewat tanggal dan belum dibayar tetap dihitung, ditandai terlamb
 });
 
 test('komitmen: tanggal jatuh tempo di bulan itu, yang dibayar sudah di saldo', () => {
-  const k = itemKomitmen({ id: 'k', label: 'Cicilan Bank', amount: 75_000_000, dueDay: 31, paid: false, recurring: true }, '2026-11', posisi);
+  const k = itemKomitmen({ id: 'k', label: 'Cicilan Bank', amount: 75_000_000, dueDay: 31, paid: false, paidDate: null, recurring: true }, '2026-11', posisi);
   assert.deepEqual(k.tanggal, tgl('2026-11-30'));
   assert.equal(keluarItem(k), 75_000_000);
-  const lunas = itemKomitmen({ id: 'k', label: 'x', amount: 5, dueDay: null, paid: true, recurring: false }, '2026-11', posisi);
+  const lunas = itemKomitmen({ id: 'k', label: 'x', amount: 5, dueDay: null, paid: true, paidDate: null, recurring: false }, '2026-11', posisi);
   assert.equal(keluarItem(lunas), 0);
   assert.equal(lunas.status, 'SELESAI');
 });
@@ -92,7 +92,7 @@ test('item proyek bulan ini cocok dengan uang proyek di ramalan kas', () => {
 test('urutan: menurut tanggal, yang tanpa tanggal di akhir', () => {
   const a = rab({ id: 'a', tanggal: null });
   const b = rab({ id: 'b', tanggal: tgl('2026-11-20') });
-  const c = itemKomitmen({ id: 'c', label: 'x', amount: 1, dueDay: 1, paid: false, recurring: true }, '2026-11', posisi);
+  const c = itemKomitmen({ id: 'c', label: 'x', amount: 1, dueDay: 1, paid: false, paidDate: null, recurring: true }, '2026-11', posisi);
   assert.deepEqual(urutkanBelanja([a, b, c]).map((i) => i.kunci), ['komitmen-c', 'rab-b', 'rab-a']);
   assert.deepEqual(tanggalDalamBulan('2026-02', 31), tgl('2026-02-28'));
 });
@@ -105,7 +105,7 @@ test('item membawa jenis dan tanggal realisasi untuk penyaring', () => {
   assert.equal(i.jenis, 'HR');
   assert.deepEqual(i.tanggalRealisasi, tgl('2026-11-18'));
   assert.equal(rab({}).tanggalRealisasi, null);
-  const k = itemKomitmen({ id: 'k', label: 'x', amount: 1, dueDay: 1, paid: true, recurring: true }, '2026-11', posisi);
+  const k = itemKomitmen({ id: 'k', label: 'x', amount: 1, dueDay: 1, paid: true, paidDate: null, recurring: true }, '2026-11', posisi);
   assert.equal(k.jenis, 'Komitmen');
 });
 
@@ -115,7 +115,7 @@ test('penyaring belanja: jenis, status, rentang tanggal realisasi atau rencana',
   const gaji = rab({ id: 'g', jenis: 'HR', label: 'Gaji', pembayaran: bayar('2026-11-01'), selesai: true, tanggal: tgl('2026-11-01') });
   const sabun = rab({ id: 's', jenis: 'Purchasing', label: 'Sabun', tanggal: tgl('2026-11-20') });
   const listrik = rab({ id: 'l', jenis: 'Purchasing', label: 'Listrik', pembayaran: [{ date: tgl('2026-11-18'), amount: 1, quantity: null, note: null }], tanggal: tgl('2026-11-25') });
-  const komit = itemKomitmen({ id: 'k', label: 'Cicilan', amount: 1, dueDay: 20, paid: false, recurring: true }, '2026-11', posisi);
+  const komit = itemKomitmen({ id: 'k', label: 'Cicilan', amount: 1, dueDay: 20, paid: false, paidDate: null, recurring: true }, '2026-11', posisi);
   const semua = [gaji, sabun, listrik, komit];
   const kunci = (f: Partial<typeof SARINGAN_KOSONG>) => saringBelanja(semua, { ...SARINGAN_KOSONG, ...f }).map((i) => i.label);
 
@@ -130,4 +130,58 @@ test('penyaring belanja: jenis, status, rentang tanggal realisasi atau rencana',
   // Rencana 15–30 Nov: sabun (20), listrik (25), cicilan (20).
   assert.deepEqual(kunci({ dasar: 'RENCANA', dari: '2026-11-15', sampai: '2026-11-30' }), ['Sabun', 'Listrik', 'Cicilan']);
   assert.deepEqual(kunci({ cari: 'gaj' }), ['Gaji']);
+});
+
+/* ------------------------------------------------------------------ */
+/* Komitmen: tanggal pelunasan menentukan sudah di saldo atau belum     */
+/* ------------------------------------------------------------------ */
+
+const komit = (o: Partial<Parameters<typeof itemKomitmen>[0]>) => itemKomitmen({
+  id: 'k', label: 'Cicilan Bank', amount: 75_000_000, dueDay: 10,
+  paid: false, paidDate: null, recurring: true, ...o,
+}, '2026-11', posisi);
+
+test('komitmen dibayar SEBELUM posisi kas sudah tercermin di saldo', () => {
+  const i = komit({ paid: true, paidDate: tgl('2026-11-10') });
+  assert.equal(keluarItem(i), 0, 'uangnya sudah keluar dan saldo sudah memuatnya');
+  assert.equal(i.diSaldo, true);
+  assert.equal(i.sesudahPosisi, 0);
+  assert.deepEqual(i.tanggalRealisasi, tgl('2026-11-10'));
+});
+
+test('komitmen dibayar TEPAT pada tanggal posisi kas juga sudah di saldo', () => {
+  // Laporan posisi kas mencakup seluruh hari itu, bukan sampai tengah harinya.
+  const i = komit({ paid: true, paidDate: posisi });
+  assert.equal(keluarItem(i), 0);
+  assert.equal(i.diSaldo, true);
+});
+
+test('komitmen dibayar SESUDAH posisi kas tetap dihitung akan keluar', () => {
+  // Inilah sebabnya tanggalnya diminta. Saldo yang dilaporkan per 15 Nov belum
+  // memuat pembayaran tanggal 20, jadi menghilangkannya dari "akan keluar"
+  // membuat kas terbaca lebih longgar daripada kenyataannya.
+  const i = komit({ paid: true, paidDate: tgl('2026-11-20') });
+  assert.equal(i.sisa, 0, 'tidak ada lagi yang terutang');
+  assert.equal(i.sesudahPosisi, 75_000_000);
+  assert.equal(keluarItem(i), 75_000_000);
+  assert.equal(i.diSaldo, false);
+  assert.deepEqual(i.jadwal, [{ tanggal: tgl('2026-11-20'), nilai: 75_000_000 }],
+    'dijadwalkan pada tanggal bayarnya, bukan pada tanggal jatuh temponya');
+});
+
+test('komitmen lama yang ditandai dibayar tanpa tanggal tetap dianggap di saldo', () => {
+  // Baris yang sudah ada sebelum kolom tanggal ini dibuat. Menebak tanggalnya
+  // akan mengubah angka bulan-bulan yang sudah pernah dibaca orang.
+  const i = komit({ paid: true, paidDate: null });
+  assert.equal(keluarItem(i), 0);
+  assert.equal(i.diSaldo, true);
+  assert.equal(i.tanggalRealisasi, null);
+});
+
+test('komitmen belum dibayar tidak terpengaruh tanggal apa pun', () => {
+  const i = komit({ paid: false, paidDate: null });
+  assert.equal(keluarItem(i), 75_000_000);
+  assert.equal(i.status, 'BELUM');
+  assert.equal(i.terlambat, true, 'jatuh tempo 10 Nov, posisi kas 15 Nov');
+  assert.deepEqual(i.jadwal, [{ tanggal: tgl('2026-11-10'), nilai: 75_000_000 }]);
 });

@@ -956,7 +956,10 @@ export type RencanaKasDetail = {
    * beberapa bulan ke depan. Dipakai grafik di kartu "Sedang mengarah ke mana".
    */
   bulanan: BarisBulan[];
-  komitmen: { id: string; label: string; amount: number; dueDay: number | null; paid: boolean; recurring: boolean }[];
+  komitmen: {
+    id: string; label: string; amount: number; dueDay: number | null;
+    paid: boolean; paidDate: Date | null; recurring: boolean;
+  }[];
   kategori: {
     id: string; label: string; weight: number;
     /** Jatah sebulan yang diketik sendiri; null berarti ikut porsi. */
@@ -2344,7 +2347,8 @@ export async function getRencanaKas(period: Period): Promise<RencanaKasDetail | 
     riwayatLaporan,
     bulanan,
     komitmen: plan.commitments.map((k) => ({
-      id: k.id, label: k.label, amount: k.amount, dueDay: k.dueDay, paid: k.paid, recurring: k.recurring,
+      id: k.id, label: k.label, amount: k.amount, dueDay: k.dueDay,
+      paid: k.paid, paidDate: k.paidDate, recurring: k.recurring,
     })),
     kategori,
     belanja: belanja.map(({ urut: _urut, ...b }) => b),

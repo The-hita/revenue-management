@@ -1931,13 +1931,44 @@ export async function saveCommitment(_prev: ActionState, formData: FormData): Pr
   return ok(id ? 'Komitmen diperbarui.' : 'Komitmen ditambahkan.');
 }
 
+/**
+ * Menandai komitmen dibayar, beserta tanggalnya — atau membatalkannya.
+ *
+ * Tanggalnya bukan hiasan: pembayaran sesudah tanggal posisi kas belum
+ * tercermin di saldo yang dilaporkan, jadi ia tetap harus dihitung akan
+ * keluar. Tanpa tanggal, satu-satunya pilihan sistem adalah menebak bahwa
+ * uangnya sudah keluar sebelum laporan terakhir — dan tebakan itu membuat kas
+ * terbaca lebih longgar daripada kenyataannya.
+ *
+ * Membatalkan sekaligus menghapus tanggalnya: "belum dibayar" dengan tanggal
+ * bayar yang masih tertinggal adalah dua pernyataan yang bertentangan.
+ */
 export async function toggleCommitmentPaid(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const id = String(formData.get('id') ?? '');
-  const k = await prisma.cashCommitment.findUnique({ where: { id }, select: { paid: true, label: true } });
+  const k = await prisma.cashCommitment.findUnique({
+    where: { id },
+    select: { paid: true, label: true, plan: { select: { period: true } } },
+  });
   if (!k) return fail('Komitmen tidak ditemukan.');
-  await prisma.cashCommitment.update({ where: { id }, data: { paid: !k.paid } });
+
+  if (k.paid) {
+    await prisma.cashCommitment.update({ where: { id }, data: { paid: false, paidDate: null } });
+    segarkanRencanaKas();
+    return ok(`${k.label} ditandai belum dibayar.`);
+  }
+
+  const mentah = String(formData.get('paidDate') ?? '').trim();
+  if (!mentah) return fail('Tanggal pembayaran wajib diisi.');
+  const tanggal = new Date(`${mentah}T00:00:00.000Z`);
+  if (Number.isNaN(tanggal.getTime())) return fail('Tanggal pembayaran tidak terbaca.');
+  // Di luar bulan rencananya, angkanya akan hilang dari bulan mana pun.
+  if (!mentah.startsWith(k.plan.period)) {
+    return fail(`Tanggal pembayaran harus di dalam bulan rencana ini (${k.plan.period}).`);
+  }
+
+  await prisma.cashCommitment.update({ where: { id }, data: { paid: true, paidDate: tanggal } });
   segarkanRencanaKas();
-  return ok(k.paid ? `${k.label} ditandai belum dibayar.` : `${k.label} ditandai sudah dibayar.`);
+  return ok(`${k.label} ditandai sudah dibayar ${mentah}.`);
 }
 
 export async function deleteCommitment(_prev: ActionState, formData: FormData): Promise<ActionState> {

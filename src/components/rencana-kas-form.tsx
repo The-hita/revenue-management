@@ -10,9 +10,13 @@ import {
   type ActionState,
 } from '@/app/actions';
 import { formatPeriod, formatRupiah } from '@/lib/format';
+import { hariDalamBulan } from '@/lib/tren-masuk';
 import { MoneyInput } from './money-input';
 
 const initial: ActionState = { ok: false, message: '' };
+
+/** Tanggal terakhir sebuah bulan "YYYY-MM", untuk batas atas kolom tanggal. */
+const akhirBulan = (period: string) => `${period}-${String(hariDalamBulan(period)).padStart(2, '0')}`;
 
 function Submit({ label, full = true }: { label: string; full?: boolean }) {
   const { pending } = useFormStatus();
@@ -250,17 +254,60 @@ export function CommitmentForm({ planId }: { planId: string }) {
   );
 }
 
-export function CommitmentRow({ id, paid }: { id: string; paid: boolean }) {
+export function CommitmentRow({
+  id, paid, periode, tanggalBawaan,
+}: {
+  id: string;
+  paid: boolean;
+  periode: string;
+  tanggalBawaan: string;
+}) {
   const [bayarState, bayarAction] = useActionState(toggleCommitmentPaid, initial);
   const [hapusState, hapusAction] = useActionState(deleteCommitment, initial);
   const [konfirmasi, setKonfirmasi] = useState(false);
+  const [isiTanggal, setIsiTanggal] = useState(false);
 
   return (
-    <span className="flex items-center justify-end gap-3">
-      <form action={bayarAction}>
-        <input type="hidden" name="id" value={id} />
-        <Tautan label={paid ? 'Batalkan' : 'Sudah dibayar'} pendingLabel="…" />
-      </form>
+    <span className="flex flex-wrap items-center justify-end gap-x-3 gap-y-1">
+      {/* Menandai dibayar meminta tanggalnya dulu, karena tanggal itu yang
+          menentukan apakah uangnya sudah tercermin di saldo yang dilaporkan.
+          Membatalkan tidak: "belum dibayar" tidak butuh tanggal apa pun. */}
+      {paid ? (
+        <form action={bayarAction}>
+          <input type="hidden" name="id" value={id} />
+          <Tautan label="Batalkan" pendingLabel="…" />
+        </form>
+      ) : isiTanggal ? (
+        <form action={bayarAction} className="flex items-center gap-2">
+          <input type="hidden" name="id" value={id} />
+          <input
+            type="date"
+            name="paidDate"
+            aria-label="Tanggal pembayaran"
+            defaultValue={tanggalBawaan}
+            min={`${periode}-01`}
+            max={akhirBulan(periode)}
+            required
+            className="rounded-md border border-slate-200 px-1.5 py-0.5 text-xs outline-none focus:border-brand-500 focus:ring-2 focus:ring-brand-100"
+          />
+          <Tautan label="Simpan" pendingLabel="…" />
+          <button
+            type="button"
+            className="text-xs text-slate-500 hover:underline"
+            onClick={() => setIsiTanggal(false)}
+          >
+            Batal
+          </button>
+        </form>
+      ) : (
+        <button
+          type="button"
+          className="text-xs font-medium text-brand-700 hover:underline"
+          onClick={() => setIsiTanggal(true)}
+        >
+          Sudah dibayar
+        </button>
+      )}
       {konfirmasi ? (
         <>
           <form action={hapusAction}>

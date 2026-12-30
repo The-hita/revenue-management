@@ -647,6 +647,15 @@ model CashCommitment {
   /// Tanggal jatuh tempo dalam bulan, 1–31. null bila belum pasti.
   dueDay    Int?
   paid      Boolean @default(false)
+  /// Tanggal uangnya sungguh keluar.
+  ///
+  /// null pada komitmen yang sudah ditandai dibayar berarti tanggalnya tidak
+  /// dicatat — itu keadaan baris lama, dan diperlakukan seperti sebelumnya:
+  /// dianggap sudah tercermin di saldo kas. Yang punya tanggal diperlakukan
+  /// sama dengan realisasi RAB dan proyek: pembayaran sesudah tanggal posisi
+  /// kas tetap dihitung akan keluar, karena saldo yang dilaporkan belum
+  /// memuatnya.
+  paidDate  DateTime?
   /// Ikut tersalin saat rencana bulan berikutnya dibuat.
   recurring Boolean @default(true)
   sort      Int     @default(0)
