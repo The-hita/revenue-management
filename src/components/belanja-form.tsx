@@ -76,7 +76,7 @@ function JadwalCicilan({
             <th className="td">Cicilan</th>
             <th className="td whitespace-nowrap">Jatuh tempo</th>
             <th className="td num whitespace-nowrap">Dibayar</th>
-            <th className="td num whitespace-nowrap">Sisa kas</th>
+            <th className="td num whitespace-nowrap">Sisa budget</th>
           </tr>
         </thead>
         <tbody>
@@ -295,9 +295,9 @@ export function PurchaseCalculator({
       */}
       {context.maxAffordableNow === 0 && (
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-          Pada skenario {NAMA_SKENARIO[skenario].toLowerCase()}, kas sudah berada di bawah batas aman
-          bahkan tanpa pembelian apa pun, jadi berapa pun harganya akan dinilai belum aman. Yang
-          perlu dibereskan lebih dulu adalah kasnya sendiri, bukan rencana belanjanya.
+          Pada skenario {NAMA_SKENARIO[skenario].toLowerCase()}, budget sudah berada di bawah batas
+          aman bahkan tanpa pembelian apa pun, jadi berapa pun harganya akan dinilai belum aman. Yang
+          perlu dibereskan lebih dulu adalah rencana bulanannya, bukan rencana belanja ini.
           {skenario === 'PESIMIS' && ' Coba lihat skenario normal untuk membandingkan.'}
         </div>
       )}
@@ -361,7 +361,7 @@ export function PurchaseCalculator({
                   </>
                 ) : (
                   <>
-                    Pada titik terendah, kas kurang <strong>{formatRupiah(rencana.shortfall)}</strong> dari
+                    Pada titik terendah, budget kurang <strong>{formatRupiah(rencana.shortfall)}</strong> dari
                     batas aman
                     {rencana.lowest ? ` (${formatPeriod(rencana.lowest.period)}` : ''}
                     {rencana.lowest && context.batasAmanAkhirBulan ? ', akhir bulan)' : rencana.lowest ? ')' : ''}.

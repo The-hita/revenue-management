@@ -88,7 +88,15 @@ export type Masukan = {
   period: Period;
   /** Tanggal posisi kas terakhir dilaporkan; sisa bulan dihitung dari esoknya. */
   tanggal: Date;
+  /**
+   * Saldo kas & bank yang dilaporkan.
+   *
+   * Tidak lagi menentukan jatah — itu dihitung dari uang masuk bulan ini. Tetap
+   * dibawa karena laporan arus kas dan laju harian memerlukannya: uang keluar
+   * sebulan hanya bisa diturunkan dari pergerakan saldo.
+   */
   saldoKas: number;
+  /** Uang masuk bulan ini sampai tanggal di atas. Dasar perhitungan jatah. */
   masukSampaiKini: number;
   proyeksi: Record<Skenario, number>;
   komitmen: Komitmen[];
@@ -381,14 +389,32 @@ function hasilSkenario(
   skenario: Skenario,
   proyeksi: number,
   masukSampaiKini: number,
-  saldoKas: number,
   komitmen: number,
   terpakai: number,
   jumlahMinggu: number,
   cadanganGaji: number,
 ): HasilSkenario {
   const sisaMasuk = Math.max(0, proyeksi - masukSampaiKini);
-  const jatah = saldoKas + sisaMasuk - komitmen - cadanganGaji;
+  /*
+   * Dasarnya UANG MASUK BULAN INI, bukan saldo kas.
+   *
+   * Pertanyaan yang dijawab angka ini adalah "dari pemasukan bulan ini, berapa
+   * yang belum dialokasikan" — bukan "berapa uang yang ada di bank". Keduanya
+   * memang berbeda, dan yang pertama itulah yang dipakai purchasing sehari-hari,
+   * karena RAB dan proyek sudah dikunci sampai akhir bulan.
+   *
+   * Saldo kas dilepas karena ia membuat pembayaran yang belum sempat dicatat
+   * terpotong dua kali: saldonya sudah turun, sementara itemnya masih tercatat
+   * belum dibayar sehingga masih dihitung akan keluar. Akibatnya sisa budget
+   * terbaca jauh lebih buruk daripada kenyataannya, justru di minggu sibuk
+   * ketika pencatatan paling mudah tertinggal. Tanpa saldo kas, angka ini tidak
+   * bergantung sama sekali pada rajin tidaknya realisasi dicatat.
+   *
+   * Konsekuensinya harus disebut di layar: ini pernyataan BUDGET, bukan
+   * pernyataan uang tersedia. Saldo bulan sebelumnya tidak ikut, dan angka ini
+   * bisa positif sementara uang di bank tidak cukup membayar tagihan minggu ini.
+   */
+  const jatah = masukSampaiKini + sisaMasuk - komitmen - cadanganGaji;
   const bolehBelanja = jatah - terpakai;
   return {
     skenario,
@@ -418,7 +444,7 @@ export function hitungRencana(m: Masukan): Rencana {
     SKENARIO.map((s) => [
       s,
       hasilSkenario(
-        s, m.proyeksi[s], m.masukSampaiKini, m.saldoKas,
+        s, m.proyeksi[s], m.masukSampaiKini,
         komitmenBelumBayar + cicilanBelanja + kewajiban + proyek + keluarTerjadwal, terpakai, potongan.length,
         cadanganGaji,
       ),
@@ -649,7 +675,15 @@ export function lajuOperasionalBerjalan(m: {
 
 export function hitungRunway(opsi: {
   period: Period;
-  saldoKas: number;
+  /**
+   * Titik awal rantai bulanan: uang masuk bulan ini sampai tanggal laporan.
+   *
+   * Bukan saldo kas. Rantai ini menjawab "apakah pemasukan tiap bulan cukup
+   * menutup rencananya", dengan surplus atau defisitnya dibawa ke bulan
+   * berikutnya — bukan "kapan uang di bank habis". Saldo bulan-bulan sebelum
+   * ini sengaja tidak ikut: tiap bulan berdiri di atas pemasukannya sendiri.
+   */
+  dasarAwal: number;
   sisaMasuk: number;
   /** Proyeksi uang masuk bulan berjalan — menentukan sisa masuk bulan ini. */
   proyeksiBulanan: number;
@@ -692,7 +726,7 @@ export function hitungRunway(opsi: {
   horizon?: number;
 }): Runway {
   const {
-    period, saldoKas, sisaMasuk, proyeksiBerikutnya, pengeluaranBulanan,
+    period, dasarAwal, sisaMasuk, proyeksiBerikutnya, pengeluaranBulanan,
     komitmenBelumBayar, komitmenRutinSebulan,
     kebutuhanGaji, cicilanPada, kewajibanPada, proyekPada, hariTersisa, hariSebulan,
     lajuOperasionalHarian = null,
@@ -742,7 +776,7 @@ export function hitungRunway(opsi: {
 
   let saldo = catat(
     period,
-    saldoKas,
+    dasarAwal,
     sisaMasuk,
     komitmenBelumBayar + sisaOperasional + cicilan(period) + kewajiban(period) + proyek(period),
   );

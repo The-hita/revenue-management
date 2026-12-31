@@ -76,12 +76,23 @@ test('bobot nol tidak menghasilkan NaN', () => {
   assert.deepEqual(bagiProporsional(jt(10), [0, 0]), [0, 0]);
 });
 
-test('ketiga skenario sama dengan hitungan rapat 9 Oktober', () => {
+test('ketiga skenario berdiri di atas uang masuk bulan ini, bukan saldo kas', () => {
+  // Dasarnya masuk Rp154,7 jt, bukan saldo Rp134,5 jt — ketiganya naik Rp20,2 jt
+  // dibanding rumus lama. Yang dijawab angka ini "berapa dari pemasukan bulan
+  // ini yang belum dialokasikan", bukan "berapa uang yang ada di bank".
   const r = hitungRencana(rapat9Okt);
   assert.equal(keJt(r.komitmenBelumBayar), 260.6);
-  assert.equal(keJt(r.skenario.PESIMIS.bolehBelanja), 52.2);
-  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 85.5);
-  assert.equal(keJt(r.skenario.OPTIMIS.bolehBelanja), 137.2);
+  assert.equal(keJt(r.skenario.PESIMIS.bolehBelanja), 72.4);
+  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 105.7);
+  assert.equal(keJt(r.skenario.OPTIMIS.bolehBelanja), 157.4);
+});
+
+test('saldo kas tidak lagi menggeser jatah sama sekali', () => {
+  // Inilah inti perubahannya: pembayaran yang belum sempat dicatat menurunkan
+  // saldo tanpa menyusutkan daftar tagihan, dan dulu itu terpotong dua kali.
+  const kosong = hitungRencana({ ...rapat9Okt, saldoKas: 0 });
+  const banyak = hitungRencana({ ...rapat9Okt, saldoKas: jt(900) });
+  assert.equal(kosong.skenario.NORMAL.bolehBelanja, banyak.skenario.NORMAL.bolehBelanja);
 });
 
 test('komitmen yang sudah dibayar tidak lagi mengurangi anggaran', () => {
@@ -91,7 +102,7 @@ test('komitmen yang sudah dibayar tidak lagi mengurangi anggaran', () => {
   };
   const r = hitungRencana(lunas);
   assert.equal(keJt(r.komitmenBelumBayar), 185);
-  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 85.5 + 75.6);
+  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 105.7 + 75.6);
 });
 
 test('target uang masuk mingguan sama dengan tabel slide 10', () => {
@@ -103,14 +114,15 @@ test('plafon dasar dan tambahan berjumlah sama dengan anggaran normal', () => {
   const r = hitungRencana(rapat9Okt);
   const dasar = r.minggu.reduce((s, m) => s + m.plafonDasar, 0);
   const tambahan = r.minggu.reduce((s, m) => s + m.tambahan, 0);
-  assert.equal(keJt(dasar), 52.2);
-  assert.equal(keJt(dasar + tambahan), 85.5);
+  assert.equal(keJt(dasar), 72.4);
+  assert.equal(keJt(dasar + tambahan), 105.7);
 });
 
 test('uang masuk yang sudah melampaui proyeksi tidak membuat sisa menjadi negatif', () => {
   const r = hitungRencana({ ...rapat9Okt, masukSampaiKini: jt(400) });
   assert.equal(r.skenario.PESIMIS.sisaMasuk, 0);
-  assert.equal(keJt(r.skenario.PESIMIS.bolehBelanja), keJt(jt(134.5) - jt(260.6)));
+  assert.equal(keJt(r.skenario.PESIMIS.bolehBelanja), keJt(jt(400) - jt(260.6)),
+    'dasarnya uang masuk yang sudah tercapai, bukan proyeksinya');
   // Targetnya tidak boleh mundur ke bawah angka yang sudah tercapai.
   for (const m of r.minggu) assert.ok(m.targetMasuk >= jt(400));
 });
@@ -142,8 +154,8 @@ test('sisa tiap kategori berjumlah sama dengan angka boleh belanja di kartu', ()
     ],
   });
   assert.equal(keJt(r.terpakai), 35, 'total diturunkan dari rincian kategori');
-  assert.equal(keJt(r.skenario.NORMAL.jatah), 85.5);
-  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 50.5);
+  assert.equal(keJt(r.skenario.NORMAL.jatah), 105.7);
+  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 70.7);
   assert.equal(
     r.kategori.reduce((s, k) => s + k.sisa, 0), r.skenario.NORMAL.bolehBelanja,
     'jumlah sisa kategori harus sama dengan boleh belanja, bukan memotong dua kali',
@@ -159,7 +171,7 @@ test('kategori yang lewat jatah bernilai minus, bukan dinolkan', () => {
       { label: 'Petty cash & HR', weight: 7, terpakai: 0 },
     ],
   });
-  // Jatah Purchasing 20/27 x 85,5 = 63,3; terpakai 90 -> minus 26,7.
+  // Jatah Purchasing 20/27 x 105,7 = 78,3; terpakai 90 -> minus.
   assert.ok(r.kategori[0].sisa < 0);
   assert.equal(keJt(r.kategori[0].sisa), keJt(r.kategori[0].jatah - jt(90)));
   assert.ok(r.kategori[1].sisa > 0, 'kategori lain tidak ikut terseret');
@@ -168,7 +180,7 @@ test('kategori yang lewat jatah bernilai minus, bukan dinolkan', () => {
 test('tanpa kategori, rencana tetap terhitung', () => {
   const r = hitungRencana({ ...rapat9Okt, kategori: [] });
   assert.deepEqual(r.kategori, []);
-  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 85.5);
+  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 105.7);
 });
 
 test('usulan skenario memakai terendah, tertimbang, dan tertinggi', () => {
@@ -261,8 +273,8 @@ test('tanpa laporan, yang terpakai nol', () => {
 
 test('yang sudah terpakai mengurangi plafon, bukan jatahnya', () => {
   const r = hitungRencana({ ...rapat9Okt, terpakai: jt(20) });
-  assert.equal(keJt(r.skenario.NORMAL.jatah), 85.5);
-  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 65.5);
+  assert.equal(keJt(r.skenario.NORMAL.jatah), 105.7);
+  assert.equal(keJt(r.skenario.NORMAL.bolehBelanja), 85.7);
   const total = r.minggu.reduce((s, m) => s + m.plafonDasar + m.tambahan, 0);
   assert.equal(total, Math.max(0, r.skenario.NORMAL.bolehBelanja));
 });
@@ -280,7 +292,7 @@ const runway = (
 /** Pola September 2026: masuk Rp351 jt, keluar Rp402,8 jt termasuk cicilan. */
 const runwaySeptember = {
   period: '2026-10',
-  saldoKas: jt(134.5),
+  dasarAwal: jt(134.5),
   pengeluaranBulanan: jt(402.8),
   // Gaji, service, dan cicilan: berulang, dan seluruhnya belum dibayar.
   komitmenBelumBayar: jt(260.6),
@@ -400,7 +412,7 @@ test('bulan ramai menyelamatkan kas yang akan habis bila dilihat dari bulan sepi
   // Saldo awal dibuat cukup supaya bulan berjalan belum minus; yang diuji di
   // sini adalah arah bulan-bulan sesudahnya, bukan posisi hari ini.
   const dasar = {
-    ...runwaySeptember, saldoKas: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
+    ...runwaySeptember, dasarAwal: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
   };
   assert.ok(hitungRunway({ ...dasar, proyeksiBerikutnya: () => jt(366.3) }).bulan[0].saldoAkhir > 0);
   assert.ok(hitungRunway({ ...dasar, proyeksiBerikutnya: () => jt(366.3) }).habisPada, 'laju turun -> habis');
@@ -408,7 +420,7 @@ test('bulan ramai menyelamatkan kas yang akan habis bila dilihat dari bulan sepi
 });
 
 test('tiap bulan boleh punya proyeksinya sendiri', () => {
-  const dasar = { ...runwaySeptember, saldoKas: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3) };
+  const dasar = { ...runwaySeptember, dasarAwal: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3) };
   // November ramai, Desember sepi: saldonya naik dulu, lalu turun.
   const r = hitungRunway({
     ...dasar,
@@ -422,7 +434,7 @@ test('tiap bulan boleh punya proyeksinya sendiri', () => {
 });
 
 test('ringkasan laju mengikuti seluruh ramalan, bukan bulan depan saja', () => {
-  const dasar = { ...runwaySeptember, saldoKas: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3) };
+  const dasar = { ...runwaySeptember, dasarAwal: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3) };
   // November ramai sekali, sebelas bulan sesudahnya sepi: kas tetap habis.
   const r = hitungRunway({
     ...dasar,
@@ -442,7 +454,7 @@ test('ringkasan laju mengikuti seluruh ramalan, bukan bulan depan saja', () => {
 
 test('laju tetap terbaca sampai akhir horizon meski kas sudah habis di tengah', () => {
   const r = hitungRunway({
-    ...runwaySeptember, saldoKas: jt(10), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
+    ...runwaySeptember, dasarAwal: jt(10), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
     proyeksiBerikutnya: () => jt(300),
   });
   // Daftar saldo berhenti begitu minus, tetapi lajunya tidak ikut berhenti:
@@ -462,7 +474,7 @@ test('cicilan rencana belanja memotong jatah bulan berjalan', () => {
 
 test('cicilan di bulan-bulan berikutnya menurunkan ramalan di bulannya sendiri', () => {
   const dasar = {
-    ...runwaySeptember, saldoKas: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
+    ...runwaySeptember, dasarAwal: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
   };
   const polos = runway(dasar);
   const dengan = hitungRunway({
@@ -490,7 +502,7 @@ test('kewajiban terjadwal bulan depan menurunkan ramalan di bulannya sendiri', (
   const dasar = {
     // Kas yang tumbuh, supaya ramalannya berjalan penuh dua belas bulan dan
     // bulan sesudah pajak masih ada barisnya.
-    ...runwaySeptember, saldoKas: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
+    ...runwaySeptember, dasarAwal: jt(300), sisaMasuk: jt(211.6), proyeksiBulanan: jt(366.3),
     proyeksiBerikutnya: () => jt(450),
   };
   const polos = hitungRunway(dasar);
@@ -510,7 +522,7 @@ test('tiap bulan runway bisa ditelusuri: saldo awal + masuk − keluar = saldo a
   // Kas dinaikkan supaya daftarnya tidak berhenti di bulan pertama; yang diuji
   // di sini rantai angkanya, bukan kapan habisnya.
   const r = runway({
-    ...runwaySeptember, saldoKas: jt(400), sisaMasuk: jt(211.6), proyeksiBulanan: jt(351),
+    ...runwaySeptember, dasarAwal: jt(400), sisaMasuk: jt(211.6), proyeksiBulanan: jt(351),
   });
 
   for (const b of r.bulan) {
@@ -552,7 +564,7 @@ test('kekurangan gaji disebut angkanya, bukan hanya ditandai', () => {
 test('bulan yang gajinya tertutup tidak menyisakan kekurangan', () => {
   const r = runway({
     ...runwaySeptember,
-    saldoKas: jt(900),
+    dasarAwal: jt(900),
     sisaMasuk: jt(211.6),
     proyeksiBulanan: jt(351),
     kebutuhanGaji: jt(10),
@@ -682,7 +694,7 @@ test('gaji bulan ini yang belum dibayar dan gaji bulan depan dikurangkan dua-dua
   assert.equal(r.cadanganGaji, jt(125));
   assert.equal(
     keJt(r.skenario.NORMAL.jatah),
-    keJt(rapat9Okt.saldoKas + r.skenario.NORMAL.sisaMasuk - jt(260.6) - jt(125)),
+    keJt(rapat9Okt.masukSampaiKini + r.skenario.NORMAL.sisaMasuk - jt(260.6) - jt(125)),
   );
 });
 
@@ -919,7 +931,7 @@ test('rencana belanja tidak mengubah plafon mingguan', () => {
 
 test('uang proyek Approved menurunkan saldo pada bulannya masing-masing', () => {
   // Saldo cukup besar supaya bulan kedua ikut terbentuk.
-  const dasar = { ...runwaySeptember, saldoKas: jt(800), sisaMasuk: jt(211.6), proyeksiBulanan: jt(351) };
+  const dasar = { ...runwaySeptember, dasarAwal: jt(800), sisaMasuk: jt(211.6), proyeksiBulanan: jt(351) };
   const tanpa = runway(dasar);
   const proyek = (p: string) => (p === '2026-10' ? jt(10) : p === '2026-11' ? jt(2) : 0);
   const dengan = runway({ ...dasar, proyekPada: proyek });

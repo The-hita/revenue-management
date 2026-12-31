@@ -2173,7 +2173,9 @@ export async function getRencanaKas(period: Period): Promise<RencanaKasDetail | 
           sk,
           hitungRunway({
             period,
-            saldoKas: terakhir!.cashOnHand,
+            // Dasarnya uang masuk bulan ini, bukan saldo kas: seluruh halaman
+            // ini sekarang berdiri di atas pemasukan bulan berjalan.
+            dasarAwal: terakhir!.incomeToDate,
             sisaMasuk: rencana.skenario[sk].sisaMasuk,
             proyeksiBulanan: dipakai[sk],
             proyeksiBerikutnya: proyeksiUntuk(sk),
@@ -2393,7 +2395,7 @@ export async function getRencanaKas(period: Period): Promise<RencanaKasDetail | 
             sk,
             // Optimis menilai batas aman di akhir bulan saja; dua skenario
             // lainnya tetap di setiap hari pembayaran.
-            konteksPembelian(runway[sk], terakhir!.cashOnHand, gaji, rencana!.hari, sk === 'OPTIMIS'),
+            konteksPembelian(runway[sk], terakhir!.incomeToDate, gaji, rencana!.hari, sk === 'OPTIMIS'),
           ]),
         ) as Record<Skenario, PurchaseContext>)
       : null,

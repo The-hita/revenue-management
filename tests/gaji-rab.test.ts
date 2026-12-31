@@ -98,7 +98,8 @@ test('kategori yang belanjanya sudah menyamai jatah tidak lagi menyumbang uang k
   assert.deepEqual(r.kategori.map((k) => k.akanKeluar), [186_778_730, 0, 0]);
   assert.equal(r.keluarKategori, 186_778_730);
   // Boleh belanja menyisihkan gaji awal Desember saja, bukan seluruh RAB gaji.
-  assert.equal(Math.round(r.skenario.NORMAL.bolehBelanja), 134_887_760);
+  // Dasarnya uang masuk November (224.421.928), bukan saldo kas (131.164.015).
+  assert.equal(Math.round(r.skenario.NORMAL.bolehBelanja), 228_145_673);
 });
 
 test('kategori yang lewat jatah tidak membuat uang keluar minus', () => {
@@ -115,7 +116,7 @@ test('kategori bertaut RAB memakai sisa baris yang belum selesai, bukan hanya ya
 test('ramalan November: sisa keluar dari kategori menggantikan laju harian', () => {
   const r = hitungRunway({
     period: '2026-11',
-    saldoKas: 131_164_015,
+    dasarAwal: 131_164_015,
     sisaMasuk: 135_149_106,
     proyeksiBulanan: 359_571_034,
     proyeksiBerikutnya: () => 472_711_920,

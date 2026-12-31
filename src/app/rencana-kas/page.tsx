@@ -454,8 +454,8 @@ export default async function RencanaKasPage({ searchParams }: { searchParams: P
 
               {data.runway && (
                 <Card className="card-pad min-w-0">
-                  <SectionTitle hint="Bulan berjalan dikurangi seluruh belanja bulan ini; bulan-bulan sesudahnya dikurangi pengeluaran rutin. Saldo akhir sebuah bulan harus menutup gaji yang jatuh tempo awal bulan berikutnya. Uang keluarnya sama untuk ketiga skenario — yang membedakan hanya uang masuknya.">
-                    Kapan kas habis
+                  <SectionTitle hint="Tiap bulan berdiri di atas pemasukannya sendiri: proyeksi dikurangi rencananya, lalu surplus atau defisitnya dibawa ke bulan berikutnya. Bulan berjalan dikurangi seluruh belanja bulan ini; bulan-bulan sesudahnya dikurangi pengeluaran rutin. Sisa sebuah bulan harus menutup gaji yang jatuh tempo awal bulan berikutnya. Uang keluarnya sama untuk ketiga skenario — yang membedakan hanya uang masuknya. Saldo kas tidak ikut, jadi ini bukan ramalan uang di bank: untuk itu buka laporan Arus Kas Bulanan.">
+                    Kapan budget habis
                   </SectionTitle>
 
                   <div className="mb-4 grid gap-3 sm:grid-cols-3">
@@ -658,11 +658,14 @@ export default async function RencanaKasPage({ searchParams }: { searchParams: P
               )}
 
               <Card className="card-pad min-w-0">
-                <SectionTitle hint="Skenario normal. Angka yang sama bisa dihitung ulang dengan tangan saat rapat.">
+                <SectionTitle hint="Skenario normal. Angka yang sama bisa dihitung ulang dengan tangan saat rapat. Dasarnya uang masuk bulan ini, bukan saldo kas — ini pernyataan budget, bukan pernyataan uang tersedia.">
                   Cara menghitungnya
                 </SectionTitle>
                 <div className="flex flex-wrap items-start gap-x-4 gap-y-3">
-                  <Suku label={`Saldo ${terakhir ? formatDate(terakhir.date) : ''}`} value={terakhir?.cashOnHand ?? 0} />
+                  <Suku
+                    label={`Masuk s.d. ${terakhir ? formatDate(terakhir.date) : ''}`}
+                    value={terakhir?.incomeToDate ?? 0}
+                  />
                   <Operator>+</Operator>
                   <Suku label="Sisa uang masuk" value={rencana.skenario.NORMAL.sisaMasuk} />
                   <span className="flex items-start gap-4">
@@ -681,11 +684,22 @@ export default async function RencanaKasPage({ searchParams }: { searchParams: P
                   <Operator>=</Operator>
                   <Suku label="Boleh belanja" value={rencana.skenario.NORMAL.bolehBelanja} tebal />
                 </div>
+                {/* Dua suku pertama selalu berjumlah proyeksi bulan ini. Itu
+                    disebut terang-terangan, karena orang yang menghitung ulang
+                    dengan tangan akan menemukannya sendiri dan mengira ada yang
+                    salah. Dan batasnya disebut: ini bukan uang di bank. */}
                 <p className="mt-4 text-xs text-slate-500">
                   Sisa uang masuk = proyeksi normal {formatRupiah(data.dipakai.NORMAL)} − yang sudah masuk{' '}
-                  {formatRupiah(terakhir?.incomeToDate ?? 0)}. <strong>Boleh belanja</strong> adalah ruang belanja
-                  di luar semua yang sudah dijadwalkan di panel Belanja bulan ini — angka yang sama dipakai
-                  kalkulator rencana belanja.
+                  {formatRupiah(terakhir?.incomeToDate ?? 0)}, jadi dua suku pertama selalu berjumlah proyeksi
+                  bulan ini. <strong>Boleh belanja</strong> adalah sisa budget bulan ini: pemasukan dikurangi
+                  semua yang sudah dijadwalkan di panel Belanja bulan ini — angka yang sama dipakai kalkulator
+                  rencana belanja.
+                </p>
+                <p className="mt-2 text-xs text-slate-500">
+                  <strong>Bukan uang yang tersedia di bank.</strong> Saldo kas tidak ikut dihitung, dan sisa
+                  bulan sebelumnya tidak dibawa ke sini. Angka ini sengaja tidak bergantung pada sudah atau
+                  belum realisasi dicatat, supaya purchasing tetap tahu sisa budget walaupun pencatatan
+                  tertinggal. Untuk melihat uang nyata, buka laporan Arus Kas Bulanan.
                 </p>
               </Card>
 
@@ -912,7 +926,7 @@ export default async function RencanaKasPage({ searchParams }: { searchParams: P
           )}
 
           <Card className="card-pad min-w-0">
-            <SectionTitle hint="Skenario penilaian bisa dipilih; batas amannya satu kali gaji. Hanya rencana yang disetujui yang memotong anggaran.">
+            <SectionTitle hint="Skenario penilaian bisa dipilih; batas amannya satu kali gaji. Hanya rencana yang disetujui yang memotong anggaran. Dinilai terhadap budget bulanan — pemasukan dikurangi rencananya — bukan terhadap saldo kas.">
               Rencana belanja
             </SectionTitle>
 
@@ -1074,7 +1088,7 @@ export default async function RencanaKasPage({ searchParams }: { searchParams: P
 
         <div className="space-y-6">
           <Card className="card-pad">
-            <SectionTitle hint="Satu-satunya yang perlu diisi ulang tiap minggu.">
+            <SectionTitle hint="Satu-satunya yang perlu diisi ulang tiap minggu. Uang masuk kumulatif menentukan seluruh angka budget di halaman ini. Saldo kas & bank tidak lagi ikut menghitung budget, tetapi tetap perlu diisi: laporan Arus Kas Bulanan dan pengeluaran rutin per bulan diturunkan dari pergerakannya.">
               Posisi kas minggu ini
             </SectionTitle>
             <CheckpointForm
